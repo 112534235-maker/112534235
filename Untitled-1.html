@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>不想上班：日常逃脫</title>
+    
+    <style>
+        /* 設定全域字體和背景 */
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        #game-container {
+            width: 90%;
+            max-width: 800px;
+            background-color: #ffffff;
+            border: 5px solid #333;
+            box-shadow: 10px 10px 0px #aaa;
+            padding: 20px;
+        }
+
+        /* --- 狀態面板樣式 --- */
+        #status-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin-bottom: 20px;
+            background-color: #e9e9e9;
+            border-bottom: 2px solid #ccc;
+        }
+
+        .status-item {
+            text-align: center;
+            flex-grow: 1;
+            margin: 0 10px;
+        }
+
+        .status-item label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+
+        #game-clock {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #4CAF50; /* 綠色 */
+        }
+
+        /* 計量條容器 */
+        .bar-container {
+            background-color: #ccc;
+            height: 15px;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 5px;
+            border: 1px solid #999;
+        }
+
+        .status-bar {
+            height: 100%;
+            transition: width 0.3s; /* 讓數值變化看起來更平滑 */
+        }
+
+        /* 專注度條：綠色 */
+        #focus-bar {
+            background-color: #4CAF50;
+        }
+
+        /* 快樂值條：紅色/粉色 */
+        #joy-bar {
+            background-color: #FF5252;
+        }
+
+        #danger-level {
+            font-weight: bold;
+            color: #FF9800; /* 橘色 */
+        }
+
+        /* --- 遊戲主畫面/辦公桌樣式 --- */
+        #desk-area {
+            background-color: #f7f7f7;
+            border: 1px dashed #ccc;
+            min-height: 300px;
+            padding: 30px;
+            text-align: center;
+        }
+
+        #current-action-text {
+            color: #555;
+            margin-bottom: 20px;
+        }
+
+        /* 行為按鈕 */
+        .action-btn {
+            padding: 10px 15px;
+            margin: 5px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+
+        .action-btn:hover {
+            opacity: 0.9;
+        }
+
+        #work-btn {
+            background-color: #4CAF50; /* 綠色 */
+            color: white;
+        }
+
+        .slacking {
+            background-color: #FFEB3B; /* 黃色/警告色 */
+            color: #333;
+        }
+
+        /* --- 彈出視窗/結果訊息樣式 --- */
+        .hidden {
+            display: none !important;
+        }
+
+        #event-overlay, #result-message {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        #event-box {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+            max-width: 400px;
+        }
+
+        #result-message h2 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        #result-message button {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background-color: #3f51b5;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+
+        <div id="status-panel">
+            <div class="status-item">
+                <label>⏰ 時間:</label>
+                <div id="game-clock">9:00 AM</div>
+            </div>
+
+            <div class="status-item">
+                <label>🔋 專注度:</label>
+                <div class="bar-container">
+                    <div id="focus-bar" class="status-bar" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <div class="status-item">
+                <label>❤️ 快樂值:</label>
+                <div class="bar-container">
+                    <div id="joy-bar" class="status-bar" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div class="status-item">
+                <label>🚨 危險警示:</label>
+                <div id="danger-level">低</div>
+            </div>
+        </div>
+
+        <div id="desk-area">
+            
+            <h3 id="current-action-text">正在工作...</h3>
+
+            <button id="work-btn" class="action-btn">💼 假裝工作 (恢復專注)</button>
+            <button id="social-media-btn" class="action-btn slacking">📱 偷偷滑手機</button>
+            <button id="snack-btn" class="action-btn slacking">🍪 偷吃零食</button>
+            <button id="video-btn" class="action-btn slacking">📺 看 YouTube</button>
+
+        </div>
+
+        <div id="event-overlay" class="hidden">
+            <div id="event-box">
+                <h4>突發事件！</h4>
+                <p id="event-message"></p>
+                <button id="event-action-btn">應對</button>
+            </div>
+        </div>
+
+        <div id="result-message" class="hidden">
+            <h2></h2>
+            <p></p>
+            <button onclick="window.location.reload()">再玩一次</button>
+        </div>
+        
+    </div>
+
+    <script>
+        // 遊戲狀態變數
+        let gameState = {
+            time: 9 * 60, // 初始時間：9:00 AM (單位：分鐘)
+            focus: 100,  // 專注度 (0-100)
+            joy: 0,      // 快樂值 (0-100)
+            danger: 0,   // 危險警示 (0-100)
+            isRunning: true,
+            timerId: null
+        };
+
+        // 遊戲常量
+        const GAME_END_TIME = 17 * 60; // 結束時間：5:00 PM (17:00)
+        const JOY_TO_WIN = 100;
+
+        // DOM 元素快取 (快速存取 HTML 元素)
+        const DOM = {
+            clock: document.getElementById('game-clock'),
+            focusBar: document.getElementById('focus-bar'),
+            joyBar: document.getElementById('joy-bar'),
+            dangerLevel: document.getElementById('danger-level'),
+            currentActionText: document.getElementById('current-action-text'),
+            workBtn: document.getElementById('work-btn'),
+            socialMediaBtn: document.getElementById('social-media-btn'),
+            snackBtn: document.getElementById('snack-btn'),
+            videoBtn: document.getElementById('video-btn'),
+            eventOverlay: document.getElementById('event-overlay'),
+            eventMessage: document.getElementById('event-message'),
+            eventActionBtn: document.getElementById('event-action-btn'),
+            resultMessage: document.getElementById('result-message'),
+            resultTitle: document.querySelector('#result-message h2'),
+            resultText: document.querySelector('#result-message p')
+        };
+
+        // 摸魚行為的數值影響
+        const ACTIONS = {
+            work: { focus: 5, joy: 0, danger: -2, text: '💼 假裝工作中...' },
+            socialMedia: { focus: -15, joy: 10, danger: 15, text: '📱 正在偷滑手機...' },
+            snack: { focus: -5, joy: 5, danger: 5, text: '🍪 正在偷偷吃零食...' },
+            video: { focus: -30, joy: 25, danger: 30, text: '📺 正在偷偷看影片！' }
+        };
+
+        // --- 遊戲核心邏輯 ---
+
+        /**
+         * 更新所有狀態條的視覺效果
+         */
+        function updateUI() {
+            // 時間顯示
+            const hours = Math.floor(gameState.time / 60);
+            const minutes = gameState.time % 60;
+            const ampm = hours < 12 ? 'AM' : 'PM';
+            const displayHours = hours > 12 ? hours - 12 : (hours === 0 ? 12 : hours);
+            const formattedTime = `${displayHours}:${minutes.toString().padStart(2, '0')} ${ampm}`;
+            DOM.clock.textContent = formattedTime;
+
+            // 計量條更新
+            DOM.focusBar.style.width = `${gameState.focus}%`;
+            DOM.joyBar.style.width = `${gameState.joy}%`;
+
+            // 危險警示文字更新
+            let dangerText = '低';
+            if (gameState.danger > 30) dangerText = '中';
+            if (gameState.danger > 70) dangerText = '高';
+            DOM.dangerLevel.textContent = dangerText;
+            DOM.dangerLevel.style.color = gameState.danger > 70 ? 'red' : (gameState.danger > 30 ? '#FF9800' : '#4CAF50');
+        }
+
+        /**
+         * 限制數值在 0-100 之間
+         */
+        function clamp(value) {
+            return Math.max(0, Math.min(100, value));
+        }
+
+        /**
+         * 處理玩家的行為（工作或摸魚）
+         * @param {string} actionType - 行為的類型 (work, socialMedia, etc.)
+         */
+        function handleAction(actionType) {
+            if (!gameState.isRunning) return;
+
+            const action = ACTIONS[actionType];
+            DOM.currentActionText.textContent = action.text;
+
+            // 數值變化
+            let focusChange = action.focus;
+            let joyChange = action.joy;
+            let dangerChange = action.danger;
+
+            // 專注度低於 20 時，摸魚風險加倍
+            if (gameState.focus < 20 && actionType !== 'work') {
+                dangerChange *= 2;
+            }
+
+            gameState.focus = clamp(gameState.focus + focusChange);
+            gameState.joy = clamp(gameState.joy + joyChange);
+            gameState.danger = clamp(gameState.danger + dangerChange);
+
+            // 檢查勝利/失敗條件
+            checkGameStatus();
+            updateUI();
+        }
+
+        /**
+         * 處理老闆巡邏事件
+         */
+        function bossPatrol() {
+            if (!gameState.isRunning) return;
+
+            // 老闆出現的機率與危險警示和時間有關
+            const roll = Math.random() * 100;
+            const baseChance = 5; // 基礎機率 5%
+            const adjustedChance = baseChance + (gameState.danger / 4) + (gameState.time / 30); // 時間越晚、危險越高，機率越大
+
+            if (roll < adjustedChance) {
+                showEvent('老闆巡邏！', '🚨 你聽到身後傳來腳步聲！趕快假裝在工作！', () => {
+                    // 玩家點擊應對按鈕後
+                    if (DOM.currentActionText.textContent.includes('工作')) {
+                        // 成功掩護
+                        gameState.danger = clamp(gameState.danger - 40);
+                        gameState.focus = clamp(gameState.focus + 10);
+                    } else {
+                        // 被抓包
+                        gameState.focus = clamp(gameState.focus - 50); // 大幅扣專注度
+                        gameState.danger = clamp(gameState.danger + 20); // 增加危險
+                        DOM.currentActionText.textContent = '被老闆看到了！ (-50 專注度)';
+                    }
+                    updateUI();
+                    checkGameStatus();
+                });
+            }
+
+            // 定期緩慢降低專注度（工作是耗費精力的）
+            if (gameState.focus > 0) {
+                gameState.focus -= 1;
+            }
+            
+            // 定期緩慢降低危險度（時間會沖淡一切）
+            if (gameState.danger > 0) {
+                gameState.danger -= 1;
+            }
+
+            updateUI();
+        }
+
+        /**
+         * 顯示彈出事件視窗
+         */
+        function showEvent(title, message, callback) {
+            gameState.isRunning = false; // 暫停遊戲主迴圈
+            DOM.eventOverlay.classList.remove('hidden');
+            DOM.eventMessage.innerHTML = `<span style="color:red; font-weight:bold;">${title}</span><br>${message}`;
+            
+            // 設置事件按鈕的點擊處理
+            DOM.eventActionBtn.onclick = () => {
+                DOM.eventOverlay.classList.add('hidden');
+                callback();
+                gameState.isRunning = true; // 恢復遊戲
+            };
+        }
+
+
+        /**
+         * 遊戲主迴圈，處理時間和自動事件
+         */
+        function gameLoop() {
+            if (!gameState.isRunning) {
+                return;
+            }
+
+            // 每次迭代代表 1 分鐘遊戲時間
+            gameState.time += 1;
+
+            // 檢查結束條件
+            checkGameStatus();
+            
+            // 隨機觸發老闆巡邏
+            if (gameState.time % 10 === 0) { // 每 10 分鐘檢查一次
+                bossPatrol();
+            }
+            
+            updateUI();
+        }
+
+        /**
+         * 檢查遊戲是否結束
+         */
+        function checkGameStatus() {
+            // 勝利條件：快樂值滿點
+            if (gameState.joy >= JOY_TO_WIN) {
+                endGame('🎉 勝利！提早下班！', '你成功在老闆眼皮底下摸魚一整天！你的快樂值爆棚，決定提早兩小時閃人！');
+                return;
+            }
+            
+            // 失敗條件 1：時間到且快樂值未滿
+            if (gameState.time >= GAME_END_TIME) {
+                if (gameState.joy < JOY_TO_WIN) {
+                     endGame('😥 失敗！時間到了！', '你艱難地熬過了這一天，但快樂值不足，明天還要繼續努力...');
+                }
+                return;
+            }
+            
+            // 失敗條件 2：專注度耗盡（被抓到懲罰太多）
+            if (gameState.focus <= 0) {
+                 endGame('🚨 失敗！專注度耗盡！', '你太鬆懈了，老闆直接站在你後面看著你滑手機。你被要求寫檢討報告並扣除年終獎金！');
+                return;
+            }
+        }
+
+        /**
+         * 結束遊戲並顯示結果訊息
+         */
+        function endGame(title, message) {
+            gameState.isRunning = false;
+            clearInterval(gameState.timerId);
+            
+            DOM.resultMessage.classList.remove('hidden');
+            DOM.resultTitle.textContent = title;
+            DOM.resultText.textContent = message;
+        }
+
+        /**
+         * 初始化遊戲
+         */
+        function initializeGame() {
+            // 事件監聽：玩家行為
+            DOM.workBtn.addEventListener('click', () => handleAction('work'));
+            DOM.socialMediaBtn.addEventListener('click', () => handleAction('socialMedia'));
+            DOM.snackBtn.addEventListener('click', () => handleAction('snack'));
+            DOM.videoBtn.addEventListener('click', () => handleAction('video'));
+
+            // 啟動遊戲主迴圈 (每 500 毫秒等於遊戲中的 1 分鐘)
+            gameState.timerId = setInterval(gameLoop, 500); 
+
+            updateUI();
+        }
+
+        // 遊戲啟動
+        document.addEventListener('DOMContentLoaded', initializeGame);
+    </script>
+
+</body>
+</html>
